@@ -20,17 +20,17 @@ function bootstrap6ClassTokens(string $html): array
 }
 
 dataset('bootstrap6Baseline', [
-    'input' => ['<x-form-input name="test" label="My Label" />', 'form-control'],
-    'select' => ['<x-form-select name="test" label="My Label" :options="[\'a\' => \'A\']" />', 'form-select'],
-    'checkbox' => ['<x-form-checkbox name="test" label="My Label" />', 'form-check-input'],
-    'submit' => ['<x-form-submit label="Save" />', 'btn'],
+    'input' => ['<x-form-input name="test" label="My Label" />', ['form-control']],
+    'select' => ['<x-form-select name="test" label="My Label" :options="[\'a\' => \'A\']" />', ['form-control']],
+    'checkbox' => ['<x-form-checkbox name="test" label="My Label" />', ['check']],
+    'submit' => ['<x-form-submit label="Save" />', ['btn-solid']],
 ]);
 
 dataset('bootstrap6WithErrors', [
-    'input' => ['<x-form-input name="test" label="My Label" />', 'form-control', true],
-    'select' => ['<x-form-select name="test" label="My Label" :options="[\'a\' => \'A\']" />', 'form-select', true],
-    'checkbox' => ['<x-form-checkbox name="test" label="My Label" />', 'form-check-input', true],
-    'submit' => ['<x-form-submit label="Save" />', 'btn', false],
+    'input' => ['<x-form-input name="test" label="My Label" />', ['form-control'], true],
+    'select' => ['<x-form-select name="test" label="My Label" :options="[\'a\' => \'A\']" />', ['form-control'], true],
+    'checkbox' => ['<x-form-checkbox name="test" label="My Label" />', ['check'], true],
+    'submit' => ['<x-form-submit label="Save" />', ['btn-solid'], false],
 ]);
 
 it('renders bootstrap-6 theme classes correctly using provisional config', function () {
@@ -50,16 +50,19 @@ it('renders bootstrap-6 theme classes correctly using provisional config', funct
     expect($inputClasses)->not->toContain('mfc-input');
 });
 
-it('renders bootstrap-6 baseline components without any mfc classes', function (string $markup, string $expected) {
+it('renders bootstrap-6 baseline components without any mfc classes', function (string $markup, array $expected) {
     config(['form-components.framework' => 'bootstrap-6']);
 
     $classes = bootstrap6ClassTokens((string) $this->blade($markup));
 
-    expect($classes)->toContain($expected);
+    foreach ($expected as $class) {
+        expect($classes)->toContain($class);
+    }
+
     expect(array_filter($classes, fn (string $class) => str_starts_with($class, 'mfc-')))->toBeEmpty();
 })->with('bootstrap6Baseline');
 
-it('renders bootstrap-6 components with validation errors without any mfc classes', function (string $markup, string $expected, bool $invalid) {
+it('renders bootstrap-6 components with validation errors without any mfc classes', function (string $markup, array $expected, bool $invalid) {
     config(['form-components.framework' => 'bootstrap-6']);
 
     $errorBag = new ViewErrorBag;
@@ -69,7 +72,10 @@ it('renders bootstrap-6 components with validation errors without any mfc classe
     $html = (string) $this->blade($markup);
     $classes = bootstrap6ClassTokens($html);
 
-    expect($classes)->toContain($expected);
+    foreach ($expected as $class) {
+        expect($classes)->toContain($class);
+    }
+
     expect(array_filter($classes, fn (string $class) => str_starts_with($class, 'mfc-')))->toBeEmpty();
 
     if ($invalid) {
