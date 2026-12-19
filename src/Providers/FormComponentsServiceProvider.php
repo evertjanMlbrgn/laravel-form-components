@@ -8,6 +8,7 @@ use Illuminate\Support\ServiceProvider as BaseServiceProvider;
 use Illuminate\View\ComponentAttributeBag;
 use Mlbrgn\LaravelFormComponents\Console\Commands\ToggleRepository;
 use Mlbrgn\LaravelFormComponents\Helpers\FormDataBinder;
+use Mlbrgn\LaravelFormComponents\Theme\Theme;
 use Mlbrgn\LaravelFormComponents\View\Components\Assets;
 use Mlbrgn\LaravelFormComponents\View\Components\Button;
 use Mlbrgn\LaravelFormComponents\View\Components\Captcha;
@@ -21,6 +22,8 @@ use Mlbrgn\LaravelFormComponents\View\Components\InputGroup;
 use Mlbrgn\LaravelFormComponents\View\Components\InputGroupIcon;
 use Mlbrgn\LaravelFormComponents\View\Components\InputGroupText;
 use Mlbrgn\LaravelFormComponents\View\Components\Label;
+use Mlbrgn\LaravelFormComponents\View\Components\Layout\FormGroup;
+use Mlbrgn\LaravelFormComponents\View\Components\Layout\FormInputWrapper;
 use Mlbrgn\LaravelFormComponents\View\Components\LocalPackageBadge;
 use Mlbrgn\LaravelFormComponents\View\Components\Radio;
 use Mlbrgn\LaravelFormComponents\View\Components\RecaptchaV2;
@@ -68,9 +71,13 @@ class FormComponentsServiceProvider extends BaseServiceProvider
         'textarea' => Textarea::class,
         'button' => Button::class,
         'local-package-badge' => LocalPackageBadge::class,
+        'layout.form-group' => FormGroup::class,
+        'layout.form-input-wrapper' => FormInputWrapper::class,
     ];
 
     private const PATH_TO_BLADE_COMPONENT_VIEWS = __DIR__.'/../../resources/views/components';
+
+    private const PATH_TO_VIEWS = __DIR__.'/../../resources/views';
 
     private const PATH_TO_OTHER_BLADE_VIEWS = __DIR__.'/../../resources/views/preview';
 
@@ -95,6 +102,7 @@ class FormComponentsServiceProvider extends BaseServiceProvider
         if ($this->app->runningInConsole()) {
             $this->publishes([
                 self::CONFIG_FILE => config_path('form-components.php'),
+                __DIR__.'/../../config/themes' => config_path('themes'),
             ], 'mlbrgn-form-components-config');
 
             // php artisan vendor:publish --tag=mlbrgn-form-components-assets
@@ -182,6 +190,11 @@ class FormComponentsServiceProvider extends BaseServiceProvider
             'mlbrgn-form-components' // internal-only namespace, not user-configurable
         );
 
+        $this->loadViewsFrom(
+            realpath(self::PATH_TO_VIEWS),
+            'mlbrgn-form-components'
+        );
+
         // Map <x-foo::bar> → PHP class
         // Registers a class namespace → Blade tag namespace mapping.
         // supports subfolders
@@ -199,34 +212,9 @@ class FormComponentsServiceProvider extends BaseServiceProvider
 
         // Map <x-foo-bar> → PHP class
         // (Create a public alias for a component)
-        Blade::component($prefix.'-input', Input::class);
-        Blade::component($prefix.'-captcha', Captcha::class);
-        Blade::component($prefix.'-checkbox', Checkbox::class);
-        Blade::component($prefix.'-errors', Errors::class);
-        Blade::component($prefix.'-form', Form::class);
-        Blade::component($prefix.'-group', Group::class);
-        Blade::component($prefix.'-html-editor', HtmlEditor::class);
-        Blade::component($prefix.'-input-group', InputGroup::class);
-        Blade::component($prefix.'-input-group-icon', InputGroupIcon::class);
-        Blade::component($prefix.'-input-group-text', InputGroupText::class);
-        Blade::component($prefix.'-label', Label::class);
-        Blade::component($prefix.'-radio', Radio::class);
-        Blade::component($prefix.'-recaptcha-v2', RecaptchaV2::class);
-        Blade::component($prefix.'-select', Select::class);
-        Blade::component($prefix.'-submit', Submit::class);
-        Blade::component($prefix.'-text', Text::class);
-        Blade::component($prefix.'-textarea', Textarea::class);
-        Blade::component($prefix.'-button', Button::class);
-        Blade::component($prefix.'-local-package-badge', LocalPackageBadge::class);
-        //        foreach (self::$components as $name => $class) {
-        //            // Skip internal-only components like 'assets'
-        //            if ($name === 'assets') {
-        //                continue;
-        //            }
-        //
-        //            // Register user-facing components with tag prefix
-        //            Blade::component("{$prefix}-{$name}", $class);
-        //        }
+        foreach (self::$components as $name => $class) {
+            Blade::component($prefix.'-'.$name, $class);
+        }
     }
 
     //    protected function registerComponents(): void
@@ -260,55 +248,57 @@ class FormComponentsServiceProvider extends BaseServiceProvider
     private function registerMacro(): void
     {
         ComponentAttributeBag::macro('onlyWrapperClasses', function () {
-
             if (! config('form-components.use_wrapper_classes')) {
                 return new static([]);
-                //                return ComponentAttributeBag::make([]);
             }
 
             $classes = $this->get('class', '');
+            $prefixes = Theme::resolve('wrapper_class_prefixes', []);
 
-            // Filter classes starting with 'm-', 'ms-', 'mt-', 'me-', 'mb-'
-            $wrapperClasses = array_filter(explode(' ', $classes), function ($value) {
-                return str_starts_with($value, 'm-') ||
-                    str_starts_with($value, 'ms-') ||
-                    str_starts_with($value, 'mt-') ||
-                    str_starts_with($value, 'me-') ||
-                    str_starts_with($value, 'mb-') ||
-                    str_starts_with($value, 'mx-') ||
-                    str_starts_with($value, 'my-');
+            $wrapperClasses = array_filter(explode(' ', $classes), function ($value) use ($prefixes) {
+                if (empty($prefixes)) {
+                    return false;
+                }
+
+                foreach ($prefixes as $prefix) {
+                    if (str_starts_with($value, $prefix)) {
+                        return true;
+                    }
+                }
+
+                return false;
             });
 
-            // Join the filtered margin classes back into a string
             $wrapperClassesString = implode(' ', $wrapperClasses);
 
             $retAttributes = [];
             $retAttributes['class'] = $wrapperClassesString;
 
             return new static($retAttributes);
-            //            return ComponentAttributeBag::make($retAttributes);
         });
 
         ComponentAttributeBag::macro('exceptWrapperClasses', function () {
-
             if (! config('form-components.use_wrapper_classes')) {
                 return $this;
             }
 
             $classes = $this->get('class', '');
+            $prefixes = Theme::resolve('wrapper_class_prefixes', []);
 
-            // Filter classes starting with 'm-', 'ms-', 'mt-', 'me-', 'mb-'
-            $nonWrapperClasses = array_filter(explode(' ', $classes), function ($value) {
-                return ! str_starts_with($value, 'm-') &&
-                    ! str_starts_with($value, 'ms-') &&
-                    ! str_starts_with($value, 'mt-') &&
-                    ! str_starts_with($value, 'me-') &&
-                    ! str_starts_with($value, 'mb-') &&
-                    ! str_starts_with($value, 'mx-') &&
-                    ! str_starts_with($value, 'my-');
+            $nonWrapperClasses = array_filter(explode(' ', $classes), function ($value) use ($prefixes) {
+                if (empty($prefixes)) {
+                    return true;
+                }
+
+                foreach ($prefixes as $prefix) {
+                    if (str_starts_with($value, $prefix)) {
+                        return false;
+                    }
+                }
+
+                return true;
             });
 
-            // Join the filtered margin classes back into a string
             $nonWrapperClasses = implode(' ', $nonWrapperClasses);
 
             $retAttributes = $this->getAttributes();
