@@ -2,8 +2,8 @@
 
 return [
 
-    /** which frontend framework to use, only bootstrap 5 is supported (for now) */
-    'framework' => env('FORM_COMPONENTS_FRAMEWORK', 'bootstrap-5'),
+    /** which frontend framework to use, defaults to plain */
+    'framework' => env('FORM_COMPONENTS_FRAMEWORK', 'plain'),
 
     //    /**
     //     * The view namespace used when loading Blade views **from within this package**.
@@ -203,6 +203,21 @@ return [
      * example: 'csp_nonce' => fn () => app()->bound('csp-nonce') ? app('csp-nonce') : null,
      */
     'csp_nonce' => fn () => null,
+
+    /**
+     * Theme definitions for different frameworks.
+     */
+    'themes' => [
+        'plain' => require __DIR__.'/themes/plain.php',
+
+        'bootstrap-5' => require __DIR__.'/themes/bootstrap5.php',
+
+        'bootstrap-6' => require __DIR__.'/themes/bootstrap6.php',
+
+        'tailwind' => require __DIR__.'/themes/tailwind.php',
+
+        'daisyui' => require __DIR__.'/themes/daisyui.php',
+    ],
 
     /*
      |--------------------------------------------------------------------------
